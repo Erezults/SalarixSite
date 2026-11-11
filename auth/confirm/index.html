@@ -15,7 +15,8 @@
 
   Behaviour, driven by the `type` Supabase puts in the link:
     • signup / email_change → deep-link into the SAME app that started the flow
-      (scheme carried in ?scheme=) so dev links open the dev app, prod the prod app.
+      (dev/prod carried in the PATH: /auth/confirm/ vs /auth/confirm/dev/) so dev links
+      open the dev app, prod the prod app.
     • recovery → render a "set a new password" form and complete it HERE via the
       GoTrue REST API, so reset works even if the app isn't installed. Then the
       "Open app" button ALSO deep-links via the scheme (NOT a hardcoded store URL).
@@ -59,7 +60,7 @@
   <script>
     var SUPABASE_URL = 'https://jjokwuimpwgqdxcsfpyt.supabase.co';
     var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impqb2t3dWltcHdncWR4Y3NmcHl0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMzgyMzEsImV4cCI6MjA5NzgxNDIzMX0.YLgDefKL-_GwLkRJtJSOx1jXADhRXRqe68skVkfq8ak'; // public anon key (safe to embed)
-    var DEFAULT_SCHEME = 'salarix';    // fallback if ?scheme= is missing
+    var DEFAULT_SCHEME = 'salarix';    // prod scheme; the /dev/ copy of this page uses salarix-dev
     var APP_STORE_URL = 'https://apps.apple.com/app/id6783344327';       // optional fallback for "no app installed"
     var MIN_PW = 8;
   </script>
@@ -129,7 +130,14 @@
   var code = qp.get('code');
   var tokenHash = qp.get('token_hash');   // token_hash email links (2026-09-21): redeemed by the app via verifyOtp, any device, OTP lifetime
   var errorDesc = hash.get('error_description') || qp.get('error_description');
-  var scheme = qp.get('scheme') || DEFAULT_SCHEME;
+  // dev/prod is carried in the PATH: this same page is hosted at …/auth/confirm/ (prod)
+  // and …/auth/confirm/dev/ (dev). ?scheme= is still honored for mails already sent and
+  // older builds, but only for this app's own two schemes — any other value is ignored,
+  // so a crafted link can never hand the session to another app.
+  var DEV_SCHEME = DEFAULT_SCHEME + '-dev';
+  var pathDefault = /\/dev\/?$/.test(location.pathname) ? DEV_SCHEME : DEFAULT_SCHEME;
+  var scheme = qp.get('scheme');
+  if (scheme !== DEFAULT_SCHEME && scheme !== DEV_SCHEME) scheme = pathDefault;
   var AUTH_BASE = SUPABASE_URL.replace(/\/$/, '') + '/auth/v1';
 
   function show(id) {
